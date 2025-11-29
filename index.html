@@ -1,0 +1,419 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<title>Web Studio - Versi Lengkap (Input x6, Overlay, Transisi)</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<style>
+    :root{
+        --blue:#007bff;
+        --bg:#f4f4f9;
+        --card:#ffffff;
+    }
+    body{font-family:Inter, "Segoe UI", Roboto, sans-serif; margin:0; background:var(--bg); color:#222;}
+    header{padding:12px 18px; display:flex; align-items:center; gap:12px; background:white; border-bottom:1px solid #e6e6ef;}
+    header h2{margin:0; color:var(--blue); font-size:18px;}
+    #app{display:flex; height:calc(100vh - 56px);}
+    /* Output kiri */
+    #output-area{flex:1.4; padding:12px; display:flex; flex-direction:column; gap:8px; position:relative;}
+    #output-header{display:flex; justify-content:space-between; align-items:center;}
+    #main-output-wrap{position:relative; flex:1; background:#000; border:3px solid var(--blue); border-radius:8px; overflow:hidden; display:flex; align-items:center; justify-content:center;}
+    video#main-output{width:100%; height:100%; object-fit:cover; display:block; transition:opacity 350ms ease, transform 350ms ease;}
+    /* overlay elements */
+    img#overlay-logo{position:absolute; top:12px; left:12px; width:110px; height:auto; z-index:20; pointer-events:none; opacity:0.95;}
+    .lower-third{position:absolute; left:20px; right:20px; bottom:60px; height:72px; background:rgba(0,0,0,0.55); color:white; border-radius:8px; display:flex; align-items:center; padding:10px 14px; gap:12px; z-index:20; transform:translateY(10px); transition:transform 250ms ease, opacity 250ms ease;}
+    .lower-third.hidden{opacity:0; transform:translateY(20px);}
+    .lower-third .lt-text{font-size:18px; font-weight:600;}
+    .ticker{position:absolute; left:0; right:0; bottom:8px; height:36px; overflow:hidden; z-index:20; pointer-events:none;}
+    .ticker .runner{display:inline-block; white-space:nowrap; padding-left:100%; animation: ticker 12s linear infinite; color:white; background:linear-gradient(90deg, rgba(0,0,0,0.6), rgba(0,0,0,0.4));}
+    @keyframes ticker{0%{transform:translateX(0%)}100%{transform:translateX(-100%)}}
+    /* Input right */
+    #input-area{flex:0.9; padding:12px; overflow:auto;}
+    .grid{display:grid; grid-template-columns:1fr; gap:12px;}
+    .cam-card{background:var(--card); border-radius:8px; border:1px solid #e6e6ef; padding:10px; display:flex; gap:10px; align-items:flex-start;}
+    .cam-card video{width:180px; height:120px; background:#111; border-radius:6px; object-fit:cover; border:1px solid #ddd;}
+    .cam-meta{flex:1;}
+    .cam-meta h4{margin:0 0 6px 0; color:var(--blue); font-size:14px;}
+    .cam-meta .row{display:flex; gap:8px; align-items:center; flex-wrap:wrap;}
+    .btn{padding:8px 10px; border-radius:6px; border:none; background:var(--blue); color:white; cursor:pointer;}
+    .btn.secondary{background:#6c757d;}
+    .small{padding:6px 8px; font-size:13px;}
+    .select, input[type="text"]{padding:6px 8px; border-radius:6px; border:1px solid #d0d6e0;}
+    footer{padding:10px 14px; background:white; border-top:1px solid #e6e6ef; display:flex; justify-content:space-between; align-items:center;}
+    .note{font-size:13px;color:#666;}
+    /* transitions classes for slide & fade */
+    .fade-out{opacity:0; transform:scale(0.98);}
+    .slide-out{transform:translateX(-8%); opacity:0;}
+    .slide-in{transform:translateX(0%); opacity:1;}
+    /* responsive */
+    @media(max-width:980px){
+        #app{flex-direction:column;}
+        #input-area{order:2; height:320px;}
+        #output-area{order:1; height:auto; min-height:360px;}
+        .cam-card{flex-direction:row;}
+    }
+</style>
+</head>
+<body>
+<header>
+    <h2>🎥 Web Studio - Versi Lengkap</h2>
+    <div style="margin-left:auto; display:flex; gap:8px; align-items:center;">
+        <div class="note">SMP Negeri 9 Tenggarong</div>
+    </div>
+</header>
+
+<div id="app">
+    <!-- OUTPUT LEFT -->
+    <section id="output-area">
+        <div id="output-header">
+            <div>
+                <strong style="color:var(--blue)">OUTPUT UTAMA</strong>
+            </div>
+            <div class="controls">
+                <label for="transition">Transisi</label>
+                <select id="transition" class="select">
+                    <option value="cut">Cut (langsung)</option>
+                    <option value="fade">Fade</option>
+                    <option value="slide">Slide</option>
+                </select>
+
+                <button class="btn small" id="toggle-lower">Tampil Lower-Third</button>
+                <button class="btn small secondary" id="swap-all">Kirim Semua ke Output</button>
+            </div>
+        </div>
+
+        <div id="main-output-wrap">
+            <video id="main-output" autoplay playsinline muted></video>
+
+            <!-- Logo (ganti src jika mau) -->
+            <img id="overlay-logo" src="" alt="Logo" style="display:none;">
+
+            <!-- Lower-third -->
+            <div id="lower-third" class="lower-third hidden" aria-hidden="true">
+                <div class="lt-text" id="lt-title">Judul Materi</div>
+                <div style="flex:1; text-align:right; opacity:0.9;" id="lt-sub">SMP Negeri 9 Tenggarong</div>
+            </div>
+
+            <!-- Ticker -->
+            <div class="ticker" style="display:none;" id="ticker-wrap">
+                <div class="runner" id="ticker-text">Informasi berjalan... Selamat belajar di SMP Negeri 9 Tenggarong.</div>
+            </div>
+        </div>
+
+        <!-- Controls untuk overlay -->
+        <div style="display:flex; gap:8px; margin-top:8px; align-items:center; flex-wrap:wrap;">
+            <label>Logo (URL): <input id="logo-url" class="select" type="text" placeholder="Masukkan URL gambar (png/jpg)"></label>
+            <label>Lower Title: <input id="lt-input" type="text" class="select" placeholder="Judul materi"></label>
+            <label>Lower Sub: <input id="lt-sub-input" type="text" class="select" placeholder="Nama sekolah / guru"></label>
+            <label>Ticker: <input id="ticker-input" type="text" class="select" placeholder="Teks berjalan"></label>
+            <button class="btn small" id="apply-overlay">Terapkan Overlay</button>
+        </div>
+    </section>
+
+    <!-- INPUT RIGHT -->
+    <aside id="input-area">
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <strong style="color:#333">INPUT KAMERA (Up to 6)</strong>
+            <div style="display:flex; gap:8px;">
+                <button class="btn small" id="refresh-devices">Segarkan Perangkat</button>
+                <button class="btn small secondary" id="start-all">Mulai Semua</button>
+                <button class="btn small" id="stop-all">Hentikan Semua</button>
+            </div>
+        </div>
+
+        <div class="grid" id="cams-grid">
+            <!-- cam cards akan dirender di sini -->
+        </div>
+
+    </aside>
+</div>
+
+<footer>
+    <div class="note">Tip: Izinkan akses kamera agar label perangkat tampil lengkap.</div>
+    <div class="note">Versi: v3 - overlay & transisi & 6 input</div>
+</footer>
+
+<script>
+/* ====== Data dan State ====== */
+const MAX_INPUTS = 6;
+const inputs = Array.from({length: MAX_INPUTS}).map((_,i)=>({
+    id:`input${i+1}`,
+    label:`Input ${i+1}`,
+    deviceId: null,
+    stream: null,
+}));
+let videoDevices = [];
+
+/* ====== Helper: DOM refs ====== */
+const camsGrid = document.getElementById('cams-grid');
+const mainOutput = document.getElementById('main-output');
+const transitionSelect = document.getElementById('transition');
+const toggleLowerBtn = document.getElementById('toggle-lower');
+const lowerThird = document.getElementById('lower-third');
+const ltTitle = document.getElementById('lt-title');
+const ltSub = document.getElementById('lt-sub');
+const logoImg = document.getElementById('overlay-logo');
+const logoUrlInput = document.getElementById('logo-url');
+const ltInput = document.getElementById('lt-input');
+const ltSubInput = document.getElementById('lt-sub-input');
+const applyOverlayBtn = document.getElementById('apply-overlay');
+const tickerInput = document.getElementById('ticker-input');
+const tickerWrap = document.getElementById('ticker-wrap');
+const tickerText = document.getElementById('ticker-text');
+
+/* ====== Inisialisasi device ====== */
+async function enumerateCams(askPermission = true){
+    try{
+        if(askPermission){
+            // minta permission agar label device bisa muncul
+            await navigator.mediaDevices.getUserMedia({video:true});
+        }
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        videoDevices = devices.filter(d=>d.kind === 'videoinput');
+    }catch(err){
+        console.warn('Tidak dapat mengakses perangkat atau izin ditolak', err);
+        videoDevices = [];
+    }
+}
+
+/* ====== Render UI untuk setiap input ====== */
+function renderCamCards(){
+    camsGrid.innerHTML = '';
+    inputs.forEach((inp, idx)=>{
+        const card = document.createElement('div');
+        card.className = 'cam-card';
+
+        const vid = document.createElement('video');
+        vid.id = `${inp.id}-preview`;
+        vid.autoplay = true;
+        vid.playsInline = true;
+        vid.muted = true;
+        vid.style.background = '#000';
+
+        const meta = document.createElement('div');
+        meta.className = 'cam-meta';
+
+        const h4 = document.createElement('h4');
+        h4.textContent = inp.label;
+
+        const sel = document.createElement('select');
+        sel.className = 'select';
+        sel.onchange = (e)=>{ inp.deviceId = e.target.value; };
+
+        // opsi default
+        const emptyOpt = document.createElement('option');
+        emptyOpt.value = '';
+        emptyOpt.text = '(Pilih Kamera)';
+        sel.appendChild(emptyOpt);
+
+        videoDevices.forEach(dev=>{
+            const op = document.createElement('option');
+            op.value = dev.deviceId;
+            op.text = dev.label || `Camera ${idx+1}`;
+            sel.appendChild(op);
+        });
+
+        // tombol
+        const row = document.createElement('div');
+        row.className = 'row';
+
+        const startBtn = document.createElement('button');
+        startBtn.className = 'btn small';
+        startBtn.textContent = 'Mulai';
+        startBtn.onclick = ()=> startInput(inp.id);
+
+        const stopBtn = document.createElement('button');
+        stopBtn.className = 'btn small secondary';
+        stopBtn.textContent = 'Stop';
+        stopBtn.onclick = ()=> stopInput(inp.id);
+
+        const toOutBtn = document.createElement('button');
+        toOutBtn.className = 'btn small';
+        toOutBtn.textContent = 'Kirim ke Output';
+        toOutBtn.onclick = ()=> switchToOutput(inp.id);
+
+        row.appendChild(startBtn);
+        row.appendChild(stopBtn);
+        row.appendChild(toOutBtn);
+
+        meta.appendChild(h4);
+        meta.appendChild(sel);
+        meta.appendChild(row);
+
+        card.appendChild(vid);
+        card.appendChild(meta);
+        camsGrid.appendChild(card);
+    });
+}
+
+/* ====== Start single input by id ====== */
+async function startInput(inputId){
+    const inp = inputs.find(i=>i.id===inputId);
+    const preview = document.getElementById(`${inputId}-preview`);
+    if(!inp.deviceId){
+        alert('Pilih kamera dulu pada dropdown untuk ' + inp.label);
+        return;
+    }
+    // stop previous
+    if(inp.stream){
+        inp.stream.getTracks().forEach(t=>t.stop());
+        inp.stream = null;
+    }
+    try{
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: inp.deviceId } }, audio: false });
+        inp.stream = stream;
+        preview.srcObject = stream;
+    }catch(err){
+        console.error('Gagal mulai input', inp.label, err);
+        alert('Gagal membuka kamera untuk ' + inp.label + '. Pastikan tidak sedang dipakai aplikasi lain.');
+    }
+}
+
+/* ====== Stop single input ====== */
+function stopInput(inputId){
+    const inp = inputs.find(i=>i.id===inputId);
+    if(inp && inp.stream){
+        inp.stream.getTracks().forEach(t=>t.stop());
+        inp.stream = null;
+        const preview = document.getElementById(`${inputId}-preview`);
+        if(preview) preview.srcObject = null;
+    }
+}
+
+/* ====== Start all inputs (yang punya deviceId terpilih) ====== */
+async function startAllInputs(){
+    for(const inp of inputs){
+        const preview = document.getElementById(`${inp.id}-preview`);
+        if(inp.deviceId){
+            try{
+                if(inp.stream){
+                    inp.stream.getTracks().forEach(t=>t.stop());
+                }
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: inp.deviceId } }, audio:false });
+                inp.stream = stream;
+                if(preview) preview.srcObject = stream;
+            }catch(err){
+                console.warn('Gagal start', inp.label, err);
+            }
+        }else{
+            // kosongkan preview
+            if(preview) preview.srcObject = null;
+        }
+    }
+}
+
+/* ====== Stop all ====== */
+function stopAllInputs(){
+    inputs.forEach(inp=>{
+        if(inp.stream){
+            inp.stream.getTracks().forEach(t=>t.stop());
+            inp.stream = null;
+        }
+        const preview = document.getElementById(`${inp.id}-preview`);
+        if(preview) preview.srcObject = null;
+    });
+    mainOutput.srcObject = null;
+}
+
+/* ====== Switch to output dengan transisi ====== */
+async function switchToOutput(inputId){
+    const inp = inputs.find(i=>i.id===inputId);
+    if(!inp) return;
+    if(!inp.stream){
+        alert('Input belum dimulai: ' + inp.label);
+        return;
+    }
+    const type = transitionSelect.value;
+    // jika cut: langsung ganti
+    if(type === 'cut'){
+        mainOutput.srcObject = inp.stream;
+        // reset transform
+        mainOutput.classList.remove('fade-out','slide-out','slide-in');
+        mainOutput.style.opacity = '1';
+        return;
+    }
+
+    // for fade & slide do animation
+    const oldStream = mainOutput.srcObject;
+    mainOutput.classList.add(type==='fade' ? 'fade-out' : 'slide-out');
+
+    await new Promise(res => setTimeout(res, 320));
+
+    mainOutput.srcObject = inp.stream;
+
+    mainOutput.classList.remove('fade-out','slide-out');
+    mainOutput.classList.add('slide-in');
+    setTimeout(()=>{ mainOutput.classList.remove('slide-in'); }, 360);
+}
+
+/* ====== Apply overlay data ====== */
+function applyOverlay(){
+    const url = logoUrlInput.value.trim();
+    const lt = ltInput.value.trim() || 'Judul Materi';
+    const lts = ltSubInput.value.trim() || 'SMP Negeri 9 Tenggarong';
+    const ticker = tickerInput.value.trim();
+
+    if(url){
+        logoImg.src = url;
+        logoImg.style.display = 'block';
+    }else{
+        logoImg.src = '';
+        logoImg.style.display = 'none';
+    }
+    ltTitle.textContent = lt;
+    ltSub.textContent = lts;
+
+    if(ticker){
+        tickerText.textContent = '   ' + ticker + '   ';
+        tickerWrap.style.display = 'block';
+    }else{
+        tickerWrap.style.display = 'none';
+    }
+}
+
+/* ====== Toggle lower third ====== */
+function toggleLower(){
+    const hidden = lowerThird.classList.toggle('hidden');
+    lowerThird.setAttribute('aria-hidden', hidden);
+}
+
+/* ====== Send all active inputs to output (cycle first active) ====== */
+function sendAllToOutput(){
+    const active = inputs.find(i=>i.stream);
+    if(active){
+        switchToOutput(active.id);
+    }else{
+        alert('Belum ada input aktif. Mulai beberapa kamera dulu.');
+    }
+}
+
+/* ====== Refresh device list ====== */
+async function refreshDevices(){
+    await enumerateCams(true);
+    renderCamCards();
+}
+
+/* ====== Initial flow ====== */
+async function init(){
+    await enumerateCams(true);
+    renderCamCards();
+
+    // attach UI handlers
+    document.getElementById('refresh-devices').onclick = refreshDevices;
+    document.getElementById('start-all').onclick = startAllInputs;
+    document.getElementById('stop-all').onclick = stopAllInputs;
+    document.getElementById('apply-overlay').onclick = applyOverlay;
+    toggleLowerBtn.onclick = toggleLower;
+    document.getElementById('swap-all').onclick = sendAllToOutput;
+}
+
+/* ===== run init ====== */
+init();
+
+/* ====== handle page unload stop tracks ====== */
+window.addEventListener('beforeunload', ()=>{
+    inputs.forEach(i=>{ if(i.stream) i.stream.getTracks().forEach(t=>t.stop()); });
+});
+</script>
+</body>
+</html>
